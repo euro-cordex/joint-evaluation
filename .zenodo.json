@@ -4,6 +4,7 @@
       "orcid": "0000-0001-9053-2542",
       "affiliation": "Santander Meteorology Group, Instituto de Física de Cantabria (CSIC-UC), Santander, Spain",
       "name": "Diez-Sierra, Javier"
+    },
     {
       "affiliation": "Climate Service Center Germany (GERICS), Helmholtz-Zentrum Hereon, Hamburg, Germany",
       "name": "Buntemeyer, Lars",
@@ -28,13 +29,15 @@
       "orcid": "0009-0001-1252-7315",
       "affiliation": "Royal Meteorological Institute of Belgium, Uccle, Belgium (2) Ghent University (UGent), Ghent, Belgium",
       "name": "Vandelotte, Kobe"
-    },
+    }
   ],
   "keywords": [
     "cordex",
     "rcm",
     "analysis"
   ],
+  "description": "This repository supports coordination of the EURO-CORDEX joint evaluation of CMIP6 downscaling. It provides evaluation metadata, including requested variables and their associated metadata, along with documentation and a space for discussion of evaluation topics. It also helps contributors coordinate analyses and provides guidance on data exchange and dataset compliance.",
+  "title": "EURO-CORDEX Joint Evaluation of CMIP6 Downscaling",
   "license": "CC-BY-4.0",
   "upload_type": "software",
   "access_right": "open"
