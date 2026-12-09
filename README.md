@@ -1,5 +1,7 @@
 <img src="https://mirrors.creativecommons.org/presskit/logos/cc.logo.large.png" width="150" align="right"/>
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25010176.svg)](https://doi.org/10.5281/zenodo.25010176)
+
 # Joint evaluation
 
 <img src="https://imgs.xkcd.com/comics/data_trap.png" width="300" align="right"/>
