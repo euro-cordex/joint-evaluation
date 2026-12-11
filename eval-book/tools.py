@@ -4,10 +4,12 @@ import xarray as xr
 import xesmf as xe
 from warnings import warn
 import numpy as np
+import pandas as pd
 import os
 import cftime
 from evaltools.source import get_source_collection, open_and_sort
 import matplotlib.pyplot as plt
+from datetime import datetime
 
 import cmocean
 
@@ -100,6 +102,184 @@ e_obs_dic = {
     },
 }
 
+import numpy as np
+from matplotlib.colors import (
+    ListedColormap,
+    BoundaryNorm,
+    LinearSegmentedColormap,
+)
+
+# ============================================================
+# TAS: blue -> green -> yellow -> orange -> red
+tas_base_cmap = LinearSegmentedColormap.from_list(
+    "tas_custom",
+    [
+        "#025BAA",  # dark blue
+        "#006BB7",  # blue
+        "#0094DE",  # cyan
+        "#7BB5E2",  # light blue
+        "#39B54A",  # green
+        "#C2DB2B",  # yellow-green
+        "#F7ED05",  # yellow
+        "#FFCE00",  # yellow-orange
+        "#F77E1F",  # orange
+        "#EF4221",  # red
+        "#BC4E36",  # brick red
+        "#9C5A5A",  # muted red
+        "#83534A",  # dark brown
+    ],
+)
+tas_levels = np.arange(264, 303, 3)
+tas_colors = tas_base_cmap(np.linspace(0, 1, len(tas_levels) - 1))
+tas_cmap = ListedColormap(tas_colors)
+tas_cmap.set_over("#C62828")
+tas_cmap.set_under("#0B1452")
+tas_norm = BoundaryNorm(
+    tas_levels,
+    ncolors=tas_cmap.N,
+    clip=False,
+)
+
+pr_base_cmap = LinearSegmentedColormap.from_list(
+    "pr_custom",
+    [
+        "#F35323",  # red
+        "#F98F1B",  # orange
+        "#FFC210",  # yellow-orange
+        "#FEF400",  # yellow
+        "#C2D82D",  # yellow-green
+        "#9AB948",  # olive green
+        "#73945A",  # green
+        "#BBBBDB",  # lavender
+        "#609CD4",  # light blue
+        "#066CBC",  # blue
+        "#293493",  # dark blue
+    ],
+)
+
+pr_levels = [0, 30, 60, 90, 120, 150, 210, 270, 330, 360, 420, 480]
+
+pr_colors = pr_base_cmap(np.linspace(0, 1, len(pr_levels) - 1))
+
+pr_cmap = ListedColormap(pr_colors)
+pr_cmap.set_under("#FFFFFF")
+pr_cmap.set_over("#001F5B")
+pr_norm = BoundaryNorm(
+    pr_levels,
+    ncolors=pr_cmap.N,
+    clip=False,
+)
+
+e_obs_dic = {
+    "tas": {
+        "cmap": tas_cmap,
+        "norm": tas_norm,
+        "levels": tas_levels,
+        "units": "K",
+    },
+    "pr": {
+        "cmap": pr_cmap,
+        "norm": pr_norm,
+        "levels": pr_levels,
+        "units": "mm",
+    },
+}
+
+
+def get_eobs_cmap(variable, season):
+
+    if variable == "tas":
+
+        tas_base_cmap = LinearSegmentedColormap.from_list(
+            "tas_custom",
+            [
+                "#025BAA",  # dark blue
+                "#006BB7",  # blue
+                "#0094DE",  # cyan
+                "#7BB5E2",  # light blue
+                "#39B54A",  # green
+                "#C2DB2B",  # yellow-green
+                "#F7ED05",  # yellow
+                "#FFCE00",  # yellow-orange
+                "#F77E1F",  # orange
+                "#EF4221",  # red
+                "#BC4E36",  # brick red
+                "#9C5A5A",  # muted red
+                "#83534A",  # dark brown
+            ],
+        )
+
+        if season == "DJF":
+            levels = np.arange(252, 291, 3)
+        elif season == "MAM":
+            levels = np.arange(258, 297, 3)
+        elif season == "JJA":
+            levels = np.arange(264, 303, 3)
+        elif season == "SON":
+            levels = np.arange(258, 297, 3)
+
+        colors = tas_base_cmap(np.linspace(0, 1, len(levels) - 1))
+
+        cmap = ListedColormap(colors)
+
+        cmap.set_under("#0B1452")
+        cmap.set_over("#C62828")
+
+        norm = BoundaryNorm(
+            levels,
+            ncolors=cmap.N,
+            clip=False,
+        )
+
+        return {
+            "cmap": cmap,
+            "norm": norm,
+            "levels": levels,
+            "units": "K",
+        }
+
+    elif variable == "pr":
+
+        pr_base_cmap = LinearSegmentedColormap.from_list(
+            "pr_custom",
+            [
+                "#F35323",
+                "#F98F1B",
+                "#FFC210",
+                "#FEF400",
+                "#C2DB2B",
+                "#9AB948",
+                "#73945A",
+                "#BBBBDB",
+                "#609CD4",
+                "#066CBC",
+                "#293493",
+            ],
+        )
+
+        levels = [0, 30, 60, 90, 120, 150, 210, 270, 330, 360, 420, 480]
+
+        colors = pr_base_cmap(np.linspace(0, 1, len(levels) - 1))
+
+        cmap = ListedColormap(colors)
+
+        cmap.set_under("#FFFFFF")
+        cmap.set_over("#001F5B")
+
+        norm = BoundaryNorm(
+            levels,
+            ncolors=cmap.N,
+            clip=False,
+        )
+
+        return {
+            "cmap": cmap,
+            "norm": norm,
+            "levels": levels,
+            "units": "mm",
+        }
+
+
 variable_mapping = {
     "cerra": {"tas": "t2m", "pr": "tp"},
     "cerra-land": {"tas": "tas", "pr": "tp"},
@@ -108,7 +288,7 @@ variable_mapping = {
 }
 
 # List of models that need regridding although they are on rotated pole
-special_case = ["WRF451Q", "RegCM5-0"]
+special_case = ["WRF451Q", "RegCM5-0", "HadREM3-GA7-05"]
 
 
 def is_special_case(dset_id):
@@ -140,8 +320,8 @@ def load_obs(variable, dataset, frequency="mon", add_fx=True, mask=True):
             file_fx = [f for f in files_fx if fx in f]
             if file_fx:
                 ds_fx = xr.open_dataset(file_fx[0])
-                ds_fx = fix_360_longitudes(ds_fx, lonname="longitude")
-                ds_fx, ds = xr.align(ds_fx, ds, join="inner")
+                # ds_fx = fix_360_longitudes(ds_fx, lonname="longitude")
+                # ds_fx, ds = xr.align(ds_fx, ds, join="inner")
                 print(f"merging {dataset} with {fx}")
                 ds[fx] = ds_fx[fx]
         if mask is True:
@@ -192,7 +372,7 @@ def open_datasets(
     **kwargs,
 ):
     if merge_fx is True and add_fx is None:
-        add_fx = ["orog", "sftlf", "areacella", "sfturf"]
+        add_fx = ["orog", "sftlf", "sfturf"]
     cat = get_source_collection(variables, frequency, add_fx=add_fx, **kwargs)
     dsets = open_and_sort(cat, merge_fx=merge_fx, apply_fixes=apply_fixes)
     if rewrite_grid is True:
@@ -231,7 +411,7 @@ def create_regridder(source, target, method="bilinear"):
     return regridder
 
 
-def regrid(ds, regridder, mask_after_regrid="sftlf"):
+def regrid(ds, regridder, mask_after_regrid=False):
     ds_regrid = regridder(ds)
     if mask_after_regrid:
         for var in ds.data_vars:
@@ -255,6 +435,13 @@ def regrid_dsets(dsets, target_grid, method="bilinear"):
     return dsets
 
 
+# def regrid_dsets(dsets, target_grid, method="bilinear"):
+#    for dset_id, ds in dsets.items():
+#        regridder = create_regridder(ds, target_grid, method=method)
+#        dsets[dset_id] = regrid(ds, regridder)
+#    return dsets
+
+
 def mask_invalid(ds, vars=None, threshold=0.1):
     if isinstance(vars, str):
         vars = [vars]
@@ -262,7 +449,8 @@ def mask_invalid(ds, vars=None, threshold=0.1):
         var = list(ds.data_vars)
     for var in vars:
         var_nan = ds[var].isnull().sum(dim="time") / ds.time.size
-        ds[var] = ds[var].where(var_nan < threshold)
+        # ds[var] = ds[var].where(var_nan < threshold)
+        ds["mask"] = var_nan < threshold
     return ds
 
 
@@ -270,6 +458,12 @@ def rewrite_coords(ds, coords="all"):
     if ds.cf["grid_mapping"].grid_mapping_name == "rotated_latitude_longitude":
         ds = ds.cx.rewrite_coords(coords=coords)
     return ds
+
+
+# def rewrite_coords(ds, coords="all"):
+#    if ds.cf["grid_mapping"].grid_mapping_name == "rotated_latitude_longitude":
+#        ds = ds.cx.rewrite_coords(coords=coords)
+#    return ds
 
 
 def height_temperature_correction(model_elev, obs_elev):
@@ -334,7 +528,7 @@ def regional_mean(ds, regions=None, weights=None, aggr=None):
     return result
 
 
-def regional_means(dsets, regions=None, aggr=None):
+def regional_means(dsets, regions=None, aggr=None, join="outer"):
     """
     Compute the regional means for multiple datasets over specified regions.
 
@@ -351,6 +545,7 @@ def regional_means(dsets, regions=None, aggr=None):
         dim=concat_dim,
         coords="minimal",
         compat="override",
+        join=join,  # Included because some models have different time calendar.
     )
 
 
@@ -441,7 +636,9 @@ def check_equal_period(ds, period):
     return np.all(np.isin(expected_years, years_in_ds))
 
 
-def fix_360_longitudes(dataset: xr.Dataset, lonname: str = "lon") -> xr.Dataset:
+def fix_360_longitudes(
+    dataset: xr.Dataset, lonname: str = "lon", reindex=False
+) -> xr.Dataset:
     """
     Fix longitude values.
 
@@ -459,6 +656,13 @@ def fix_360_longitudes(dataset: xr.Dataset, lonname: str = "lon") -> xr.Dataset:
     lon = dataset[lonname]
     if lon.max().values > 180 and lon.min().values >= 0:
         dataset[lonname] = dataset[lonname].where(lon <= 180, other=lon - 360)
+        if reindex:
+            # dataset = dataset.reindex(**{lonname: sorted(dataset[lonname])})
+            lon_1d = np.ravel(
+                dataset[lonname].values
+            )  # aplana cualquier dimensión extra
+            lon_sorted = np.sort(lon_1d)
+            dataset = dataset.reindex({lonname: lon_sorted})
     return dataset
 
 
@@ -1016,7 +1220,7 @@ def plot_regional_biases(**kwargs):
         ax.tick_params(axis="x", which="both", length=0)
 
         if index in ["pr", "pr95"]:
-            ax.fill_between([-0.5, 3.5], 0, 25, color="#cceeff", alpha=0.35)
+            ax.fill_between([-0.5, 3.5], 0, 25, color="#cceeff", alpha=0.35, zorder=0)
 
         # Calculate and display the absolute median bias for each season for both CMIP5 and CMIP6
         for j, season in enumerate(seasons):
@@ -1039,6 +1243,19 @@ def plot_regional_biases(**kwargs):
                 abs(select_by_region_season(df_CMIP5_sp_fair, region, season))
             )
 
+            cmip6_median_fp = np.nanmean(
+                abs(select_by_region_season(df_CMIP6_fp_fair, region, season))
+            )
+            cmip5_median_fp = np.nanmean(
+                abs(select_by_region_season(df_CMIP5_fp_fair, region, season))
+            )
+            cmip6_median_sp = np.nanmean(
+                abs(select_by_region_season(df_CMIP6_sp_fair, region, season))
+            )
+            cmip5_median_sp = np.nanmean(
+                abs(select_by_region_season(df_CMIP5_sp_fair, region, season))
+            )
+
             if index in ["pr", "pr95"]:
                 text = f"{cmip5_median_fp:.0f}  {cmip6_median_fp:.0f}  {cmip6_median_sp:.0f}"
             else:
@@ -1054,18 +1271,16 @@ def plot_regional_biases(**kwargs):
                 )
 
                 # Add the absolute median bias text below the season labels
-                ax.text(
-                    j + position,
-                    0.008,  # x in data coords, y as fraction of axes height (just above bottom)
-                    formatted_text,
-                    fontsize=9,
-                    verticalalignment="bottom",
-                    horizontalalignment="center",
-                    color="black",
-                    transform=ax.get_xaxis_transform(),  # y in axes coords, x in data coords
-                )
-        #        ax.text(j, var_dic[index]['range'][0]+0.5, f'{cmip5_median:.1f}  {cmip6_median:.1f}',
-        #                fontsize=10, verticalalignment='top', horizontalalignment='center', color='black')
+                # ax.text(
+                #    j + position,
+                #    0.008,  # x in data coords, y as fraction of axes height (just above bottom)
+                #    formatted_text,
+                #    fontsize=9,
+                #    verticalalignment="bottom",
+                #    horizontalalignment="center",
+                #    color="black",
+                #    transform=ax.get_xaxis_transform(),  # y in axes coords, x in data coords
+                # )
 
     fig.legend(
         handles,
@@ -1077,19 +1292,19 @@ def plot_regional_biases(**kwargs):
     )
 
     if index == "tas":
-        plt.ylim(-4.5, 2.5)
+        plt.ylim(-4.5, 3.5)
     if index == "tas95":
-        plt.ylim(-0.5, 6.5)
+        plt.ylim(-0.5, 8.5)
     if index == "pr":
-        plt.ylim(-50, 250)
+        plt.ylim(-50, 350)
         ax.set_yscale("symlog", linthresh=100)
-        y_ticks = [-50, -25, 0, 25, 50, 100, 250]
+        y_ticks = [-50, -25, 0, 25, 50, 100, 350]
         ax.set_yticks(y_ticks)
         ax.set_yticklabels([str(v) for v in y_ticks])
     if index == "pr95":
-        plt.ylim(-10, 700)
+        plt.ylim(-10, 1000)
         ax.set_yscale("symlog", linthresh=100)
-        y_ticks = [-10, 0, 25, 50, 100, 300, 700]
+        y_ticks = [-10, 0, 25, 50, 100, 300, 1000]
         ax.set_yticks(y_ticks)
         ax.set_yticklabels([str(v) for v in y_ticks])
 
@@ -1106,3 +1321,629 @@ def plot_regional_biases(**kwargs):
         transparent=True,
     )
     return fig, axes
+
+
+def fix_time(dataset, original_temporal_resolution=None):
+    """
+    Adjust time-related attributes and values in the input dataset to a standardized format.
+
+    Renames 'time_counter' to 'time' if present, strips any remaining time dimensions
+    from spatial coordinates ('lat', 'lon') so they remain intact during resampling,
+    and standardizes non-standard calendars.
+
+    Parameters
+    ----------
+    dataset : xr.Dataset
+        The input xr Dataset containing time-related data.
+    original_temporal_resolution : Union[str, None], optional
+        Original temporal resolution of the data, by default None.
+
+    Returns
+    -------
+    xr.Dataset
+        A modified Dataset with time attributes adjusted to a standardized format.
+    """
+    if "time_counter" in dataset.dims:
+        dataset = dataset.rename({"time_counter": "time"})
+
+    for coord_name in ["lat", "lon"]:
+        if coord_name in dataset.variables and "time" in dataset[coord_name].dims:
+            dataset[coord_name] = dataset[coord_name].isel(time=0, drop=True)
+
+    dataset_frequency, coerced = infer_dataset_frequency(
+        dataset, original_temporal_resolution
+    )
+    if dataset_frequency == "MS" or dataset_frequency == "YS":
+        print(
+            "The data is in monthly resolution, "
+            "so there's no need to adjust the calendar, instead, "
+            "we will apply a resampling process to standarize the time values"
+        )
+        dataset = dataset.resample(time=dataset_frequency).mean()
+        if (
+            isinstance(dataset.time.values[0], cftime._cftime.DatetimeNoLeap)
+            or isinstance(dataset.time.values[0], cftime._cftime.Datetime360Day)
+            or isinstance(dataset.time.values[0], cftime.DatetimeJulian)
+        ):
+            datetime_object = [
+                datetime(year=d.year, month=d.month, day=d.day)
+                for d in dataset.time.values
+            ]
+            dataset["time"] = datetime_object
+        return dataset
+    else:
+        dataset = fix_non_standard_calendar(dataset, coerced, dataset_frequency)
+        return dataset
+
+
+def fix_non_standard_calendar(dataset, coerced, dataset_frequency):
+    """
+    Fix non-standard calendars.
+
+    Function to change time with different calendar, if the frequency of the data is
+    monthly just change the datatype,  if the frequency is daily calendars
+    e.g UK models with leap year are solved
+
+    Parameters
+    ----------
+    dataset (xr.Dataset): data stored by dimensions
+
+    Returns
+    -------
+    dataset (xr.Dataset): dataset with the correct calendar
+    """
+    print(f"Fixing calendar for {dataset}")
+    dataset = dataset.assign_coords(time=coerced)
+    if coerced[-1].month == 12 and coerced[-1].day == 30:
+        real_time = pd.date_range(
+            start=coerced[0],
+            end=coerced[-1] + datetime.timedelta(days=1),
+            freq=dataset_frequency,
+        )
+    else:
+        real_time = pd.date_range(
+            start=coerced[0].replace(day=1), end=coerced[-1], freq=dataset_frequency
+        )
+    # Removing 29 (no leap years) and 30 feb
+    dataset = dataset.where(~dataset.time.isnull(), drop=True)
+    # Filling missing dates (31 of every month)
+    dataset = dataset.reindex({"time": real_time}, method="ffill")
+    return dataset
+
+
+def infer_dataset_frequency(dataset, original_temporal_resolution=None):
+    """
+    Infer dataset frequency (daily, monthly, ...).
+
+    Function to infer the time frequency of the dataset and return the new time
+    object in daily or hourly format
+
+    Parameters
+    ----------
+    dataset (xr.Dataset): data stored by dimensions
+    original_temporal_resolution (str): original temporal resolution of the data
+
+    Returns
+    -------
+    dataset_frequency (str): frequency of the dataset
+    coerced (pd.Datetime): dates stored in pandas object
+    """
+    try:
+        dataset_frequency = infer_freq(dataset, original_temporal_resolution)
+        if dataset_frequency == "D":
+            string_dates = [str(d)[:10] for d in dataset.time.values]
+        elif (
+            dataset_frequency == "h"
+            or dataset_frequency == "6h"
+            or dataset_frequency == "3h"
+        ):
+            string_dates = [str(d) for d in dataset.time.values]
+        elif dataset_frequency == "MS":
+            string_dates = [str(d)[:10] for d in dataset.time.values]
+        elif dataset_frequency is None or dataset_frequency == "30D":
+            string_dates = [str(d)[:10] for d in dataset.time.values]
+            dataset_frequency = "MS"
+        elif "AS" in dataset_frequency or "YS" in dataset_frequency:
+            string_dates = [str(d)[:10] for d in dataset.time.values]
+            dataset_frequency = "YS"
+    except InferFrequencyError:
+        raise InferFrequencyError(
+            f"Cannot infer the frequency of the dataset: {dataset}"
+        )
+    coerced = pd.to_datetime(string_dates, errors="coerce")
+    return dataset_frequency, coerced
+
+
+translate_frequency = {"monthly": "MS", "daily": "D", "hourly": "h", "annual": "YS"}
+
+
+def infer_freq(
+    ds,
+    original_temporal_resolution=None,
+):
+    """
+    Infer the frequency of time values in the given xarray Dataset or DataArray.
+
+    Parameters
+    ----------
+    ds : Union[xr.Dataset, xr.DataArray]
+        The dataset or data array containing time values.
+    original_temporal_resolution : Union[str, None], default None
+        Original temporal resolution of the data.
+
+    Returns
+    -------
+    str
+        The inferred frequency of time values. If only one time value is present,
+        it returns 'MS' (Month Start); otherwise, it infers the frequency using
+        xarray's infer_freq function and returns the result as a string.
+    """
+    if original_temporal_resolution:
+        return translate_frequency[original_temporal_resolution]
+
+    # Safely obtain the time coordinate/values
+    if isinstance(ds, xr.DataArray):
+        time_var = ds
+    elif "time" in ds.coords:
+        time_var = ds.time
+    else:
+        return None
+
+    time_len = len(time_var) if time_var is not None else 0
+    if time_len == 0:
+        return None
+    elif time_len == 1:
+        return "MS"
+    elif time_len == 2:
+        # Pandas physically cannot infer frequency with less than 3 dates
+        return None
+    else:
+        try:
+            dataset_frequency = xr.infer_freq(time_var)
+        except Exception:
+            dataset_frequency = None
+        return dataset_frequency
+
+
+def ensure_uniform_cftime(ds):
+    """Ensure the dates have to be uniform across datasets."""
+    time_vals = ds.time.values
+    types = {type(t) for t in time_vals}
+
+    if len(types) > 1:
+        # We use the first element to reconstruct all de data
+        base_type = type(time_vals[0])
+        uniform_time = [
+            base_type(t.year, t.month, t.day, t.hour, t.minute, t.second)
+            for t in time_vals
+        ]
+        ds["time"] = ("time", uniform_time)
+
+    return ds
+
+
+def compute_tcoiav(model_ds, reference_ds):
+    """
+    Compute the Temporal Correlation of Interannual Variability (TCOIAV) between model and reference data.
+
+    The Temporal Correlation of Interannual Variability (TCOIAV) measures the correlation between the
+    interannual variability of spatially averaged annual or seasonal mean values of the model and reference
+    datasets for a selected subregion. It quantifies how well the model captures the year-to-year variations
+    observed in the reference data.
+
+    A higher positive TCOIAV value indicates that the model accurately captures the interannual variability
+    observed in the reference data, while a lower or negative TCOIAV value indicates that the model's
+    interannual variability deviates significantly from that of the reference data.
+
+    Parameters:
+    model_ds (xarray.DataArray): The model data with spatial dimensions.
+    reference_ds (xarray.DataArray): The reference data with spatial dimensions.
+
+    Returns:
+    float: The TCOIAV value.
+    """
+    # Compute the annual or seasonal mean values
+    try:
+        model_mean = model_ds.groupby("time.year").mean("time")
+        reference_mean = reference_ds.groupby("time.year").mean("time")
+    except (TypeError, AttributeError, ValueError):
+        # Homogeneiza los tipos de tiempo si hay mezcla de cftime
+        model_ds = ensure_uniform_cftime(model_ds)
+        reference_ds = ensure_uniform_cftime(reference_ds)
+
+        model_mean = model_ds.groupby("time.year").mean("time")
+        reference_mean = reference_ds.groupby("time.year").mean("time")
+
+    if "lon" in reference_mean.coords:
+        # Spatially average these mean values over the subregion
+        model_mean = model_mean.mean(dim=["lat", "lon"])
+        reference_mean = reference_mean.mean(dim=["lat", "lon"])
+
+    # Compute the temporal correlation of interannual variability
+    tcoiav = xr.corr(model_mean, reference_mean, dim="year")
+
+    return tcoiav
+
+
+# RIAV: ratio (model over reference) of temporal standard
+# deviations of interannual time series of spatially aver-
+# aged annual or seasonal mean values of a selected sub-
+# region.
+
+
+def compute_riav(model_ds, reference_ds):
+    """
+    Compute the Ratio of Interannual Variability (RIAV) between model and reference data.
+
+    The Ratio of Interannual Variability (RIAV) is the ratio of the temporal standard deviations
+    of interannual time series of spatially averaged annual or seasonal mean values between the model
+    and reference datasets for a selected subregion. It quantifies the relative temporal variability
+    in the model data compared to the reference data.
+
+    An RIAV value greater than 1 indicates that the model data has higher temporal variability
+    than the reference data, while an RIAV value less than 1 indicates lower temporal variability
+    in the model data compared to the reference data.
+
+    Parameters:
+    model_ds (xarray.DataArray): The model data with spatial dimensions.
+    reference_ds (xarray.DataArray): The reference data with spatial dimensions.
+
+    Returns:
+    float: The RIAV value.
+    """
+    # Compute the annual or seasonal mean values
+    try:
+        model_mean = model_ds.groupby("time.year").mean("time")
+        reference_mean = reference_ds.groupby("time.year").mean("time")
+    except (TypeError, AttributeError, ValueError):
+        # Homogeneiza los tipos de tiempo si hay mezcla de cftime
+        model_ds = ensure_uniform_cftime(model_ds)
+        reference_ds = ensure_uniform_cftime(reference_ds)
+
+        model_mean = model_ds.groupby("time.year").mean("time")
+        reference_mean = reference_ds.groupby("time.year").mean("time")
+
+    if "lon" in reference_mean.coords:
+        # Spatially average these mean values over the subregion
+        model_mean = model_mean.mean(dim=["lat", "lon"])
+        reference_mean = reference_mean.mean(dim=["lat", "lon"])
+
+    # Compute the temporal standard deviations of the interannual time series
+    model_std = model_mean.std(dim="year")
+    reference_std = reference_mean.std(dim="year")
+
+    # Compute the ratio of these standard deviations (RIAV)
+    riav = model_std / reference_std
+
+    return riav
+
+
+def compute_roya(model_ds, reference_ds):
+    """
+    Compute the Ratio of Yearly Amplitude (ROYA) between a model and reference dataset.
+
+    Parameters:
+    -----------
+    model_ds : xarray.Dataset
+        Dataset containing model data with a 'time' dimension.
+    reference_ds : xarray.Dataset
+        Dataset containing reference data with a 'time' dimension.
+
+    Returns:
+    --------
+    roya : xarray.DataArray
+        Ratio of yearly amplitude (model/reference)
+    """
+    if "lon" in reference_ds.coords:
+        # Spatially average these mean values over the subregion
+        model_mean = model_mean.mean(dim=["lat", "lon"])
+        reference_mean = reference_mean.mean(dim=["lat", "lon"])
+
+    model_ds = ensure_uniform_cftime(model_ds)
+    reference_ds = ensure_uniform_cftime(reference_ds)
+
+    M_month = model_ds.groupby("time.month").mean("time")
+    R_month = reference_ds.groupby("time.month").mean("time")
+
+    # Group by year and calculate yearly amplitude
+    model_amp = M_month.max(dim="month") - M_month.min(dim="month")
+
+    ref_amp = R_month.max(dim="month") - R_month.min(dim="month")
+
+    # Compute ROYA (model amplitude / reference amplitude)
+    roya = model_amp / ref_amp
+    roya = roya.rename("ROYA")
+
+    return roya
+
+
+def compute_crco(
+    M: xr.DataArray, R: xr.DataArray, time_dim: str = "time"
+) -> xr.DataArray:
+    """
+    Compute the rank-based CRCO between two time-series DataArrays.
+
+    Parameters
+    ----------
+    M : xr.DataArray
+        Model time-series DataArray. Must contain `time_dim`.
+    R : xr.DataArray
+        Reference time-series DataArray. Must contain `time_dim`.
+    time_dim : str, default="time"
+        Name of the time dimension along which monthly means are computed.
+
+    Returns
+    -------
+    xr.DataArray
+        CRCO values computed from the ranks of the 12 monthly means.
+        The returned DataArray is named ``"CRCO"`` and does not contain
+        the ``month`` dimension.
+
+    Raises
+    ------
+    ValueError
+        If `time_dim` is not present in both input DataArrays, or if the
+        monthly aggregation does not produce all 12 calendar months.
+
+    Notes
+    -----
+    The function first groups each input by calendar month and computes
+    the monthly mean. It then ranks the 12 monthly means and computes
+    a Spearman-like rank coefficient:
+
+        CRCO = 1 - 6 * sum(d_i²) / [n * (n² - 1)]
+
+    where ``n = 12`` and ``d_i`` is the difference between the ranks of
+    the corresponding monthly means.
+
+    The function supports Dask-backed xarray DataArrays and requires
+    ``bottleneck`` for the ranking operation.
+    """
+
+    if time_dim not in M.dims or time_dim not in R.dims:
+        raise ValueError(f"Dimension '{time_dim}' must exist in both arrays.")
+
+    M = ensure_uniform_cftime(M)
+    R = ensure_uniform_cftime(R)
+
+    # 1. Group by calendar month and compute monthly means
+    M_month = M.groupby(f"{time_dim}.month").mean(time_dim)
+    R_month = R.groupby(f"{time_dim}.month").mean(time_dim)
+
+    # 2. Ensure we have 12 months
+    if M_month.sizes.get("month", 0) != 12 or R_month.sizes.get("month", 0) != 12:
+        raise ValueError(
+            "Monthly aggregation did not produce 12 months in both arrays. "
+            "Check that the time coordinate covers all 12 months and has valid dates."
+        )
+
+    # 3. Make sure 'month' is a single chunk (needed for rank/apply_ufunc with Dask)
+    if hasattr(M_month.data, "chunks"):
+        M_month = M_month.chunk(dict(month=-1))
+    if hasattr(R_month.data, "chunks"):
+        R_month = R_month.chunk(dict(month=-1))
+
+    # 4. Rank across the 12 monthly means (uses bottleneck under the hood)
+    rank_M = M_month.rank(dim="month")
+    rank_R = R_month.rank(dim="month")
+
+    # 5. Squared rank differences
+    diff_sq = (rank_M - rank_R) ** 2
+
+    # 6. Sum over k = 1..12
+    sum_diff_sq = diff_sq.sum(dim="month")
+
+    # 7. Spearman-like coefficient for n=12
+    n = 12
+    coeff = 6 / (n * (n**2 - 1))
+
+    crco = 1 - coeff * sum_diff_sq
+
+    # 8. Name
+    crco = crco.rename("CRCO")
+
+    return crco
+
+
+def standardize_dataset(
+    ds,
+    ds_template,
+    variable_type="tas",
+    product_type="clim",
+    period=None,
+    bias_type=None,
+    reference_dataset=None,
+    project_id=None,
+):
+    """
+    Combine a climate dataset with a rotated grid template
+    and update its metadata.
+
+    The template takes priority for grid coordinates and variables.
+    Original climate variables and dimensions are preserved.
+    """
+    # --------------------------------------------------
+    # 0. Remove original global and variable attributes
+    # --------------------------------------------------
+
+    ds = ds.copy()
+    ds.attrs = {}
+
+    # Remove variable attributes
+    if isinstance(ds, xr.DataArray):
+        ds.attrs = {}
+
+    else:
+        for var in ds.data_vars:
+            ds[var].attrs = {}
+
+    # --------------------------------------------------
+    # 1. Validate inputs
+    # --------------------------------------------------
+
+    if variable_type not in ["tas", "pr"]:
+        raise ValueError("variable_type must be 'tas' or 'pr'.")
+
+    if product_type not in ["clim", "bias"]:
+        raise ValueError("product_type must be 'clim' or 'bias'.")
+
+    if period is None:
+        raise ValueError("period must be provided.")
+
+    if product_type == "bias":
+
+        if bias_type not in ["absolute", "relative"]:
+            raise ValueError("bias_type must be 'absolute' or 'relative'.")
+
+        if reference_dataset is None:
+            raise ValueError("reference_dataset must be provided for bias products.")
+
+    # --------------------------------------------------
+    # 2. Convert DataArray to Dataset
+    # --------------------------------------------------
+
+    if isinstance(ds, xr.DataArray):
+
+        # Remove original scalar CRS coordinate.
+        # The CRS from the template will be used.
+        ds = ds.drop_vars("crs", errors="ignore")
+
+        ds = ds.rename(variable_type).to_dataset(name=variable_type)
+
+    if isinstance(ds_template, xr.DataArray):
+
+        ds_template = ds_template.to_dataset(
+            name=ds_template.name or "template_variable"
+        )
+
+    # --------------------------------------------------
+    # 3. Merge original dataset with template
+    # --------------------------------------------------
+
+    ds_updated = xr.merge([ds_template, ds], compat="override", join="outer")
+
+    # --------------------------------------------------
+    # 4. Check climate variable
+    # --------------------------------------------------
+
+    if variable_type not in ds_updated.data_vars:
+        raise ValueError(
+            f"Variable '{variable_type}' was not found in the merged dataset."
+        )
+
+    # --------------------------------------------------
+    # 5. Global attributes
+    # --------------------------------------------------
+
+    ds_updated.attrs = {**ds.attrs, **ds_template.attrs}
+
+    if project_id is not None:
+        ds_updated.attrs["project_id"] = project_id
+
+    # --------------------------------------------------
+    # 6. Climate variable metadata
+    # --------------------------------------------------
+
+    metadata = {
+        "tas": {
+            "standard_name": "air_temperature",
+            "units": "K",
+            "base_long_name": "Near-Surface Air Temperature",
+        },
+        "pr": {
+            "standard_name": "precipitation_amount",
+            "units": "mm/day",
+            "base_long_name": "Precipitation",
+        },
+    }
+
+    var_metadata = metadata[variable_type]
+    base_long_name = var_metadata["base_long_name"]
+
+    # --------------------------------------------------
+    # 7. Climatology metadata
+    # --------------------------------------------------
+
+    if product_type == "clim":
+
+        ds_updated[variable_type].attrs.update(
+            {
+                "standard_name": var_metadata["standard_name"],
+                "units": var_metadata["units"],
+                "long_name": (f"{base_long_name} Climatology ({period})"),
+                "climatology_period": period,
+                "comment": (
+                    f"Climatological mean of {base_long_name} "
+                    f"calculated over the period {period}."
+                ),
+            }
+        )
+
+    # --------------------------------------------------
+    # 8. Bias metadata
+    # --------------------------------------------------
+
+    elif product_type == "bias":
+
+        if bias_type == "absolute":
+
+            ds_updated[variable_type].attrs.update(
+                {
+                    "units": var_metadata["units"],
+                    "long_name": (f"Absolute Bias in {base_long_name}"),
+                    "climatology_period": period,
+                    "reference_dataset": reference_dataset,
+                    "comment": (
+                        "Absolute bias calculated as the evaluated "
+                        "dataset minus the reference dataset. "
+                        "Positive values indicate overestimation, "
+                        "while negative values indicate underestimation."
+                    ),
+                }
+            )
+
+        elif bias_type == "relative":
+
+            ds_updated[variable_type].attrs.update(
+                {
+                    "units": "%",
+                    "long_name": (f"Relative Bias in {base_long_name}"),
+                    "climatology_period": period,
+                    "reference_dataset": reference_dataset,
+                    "comment": (
+                        "Relative bias calculated as "
+                        "100 * (evaluated dataset - reference dataset) "
+                        "/ reference dataset."
+                    ),
+                }
+            )
+
+    # --------------------------------------------------
+    # 9. Rotated grid projection metadata
+    # --------------------------------------------------
+
+    if "crs" in ds_template.variables:
+
+        # Preserve CRS attributes from the template
+        ds_updated["crs"].attrs = ds_template["crs"].attrs.copy()
+
+        # Associate climate variable with the grid mapping
+        ds_updated[variable_type].attrs["grid_mapping"] = "crs"
+
+        # Geographic auxiliary coordinates
+        if "lat" in ds_updated.variables and "lon" in ds_updated.variables:
+
+            ds_updated = ds_updated.set_coords(["lat", "lon"])
+
+            ds_updated[variable_type].attrs["coordinates"] = "lat lon"
+
+        else:
+            ds_updated[variable_type].attrs.pop("coordinates", None)
+
+    # --------------------------------------------------
+    # 10. Avoid coordinates conflict between attrs/encoding
+    # --------------------------------------------------
+
+    ds_updated[variable_type].encoding.pop("coordinates", None)
+
+    return ds_updated
